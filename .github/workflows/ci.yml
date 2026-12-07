@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   gate:
-    runs-on: macos-14 # tauri deps; matches the release runner
+    runs-on: macos-15 # tauri deps; matches the release runner
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
