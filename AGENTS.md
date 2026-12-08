@@ -23,6 +23,10 @@ npm run research:pw          # Playwright persona-visual e2e; writes committed s
 Gate: typecheck · test · build must pass (CI is `docs/standards/ci.template.yml`). Block only on these.
 There is no `npm test` script — `npm run check` is the typecheck gate and `cargo test` is the test gate.
 
+## Personas
+`docs/PERSONAS.md` holds the persona journeys and maps each to its Playwright spec and Rust test.
+A feature is buildable only when it names the persona journey it serves and the step it improves.
+
 ## Run / verify a change in the real app
 ```bash
 npm run tauri dev            # launches the native window with hot-reload (Vite on :1420)
