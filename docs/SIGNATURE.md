@@ -15,6 +15,8 @@ proposal is not built.
 | Source | Year | changes: |
 |---|---|---|
 | Maria Montessori, *The Montessori Method* ([link](https://www.gutenberg.org/ebooks/39863)) | 1912 | The material "controls every error" and one difficulty is met at a time. Each practice mode shows its principle under its name (`src/lib/mode-meta.ts`): Diakritika is isolation of difficulty, Tvá slabá místa is control of error, Moje materiály is the prepared environment. |
+| Jan Amos Komenský (Comenius), *Didactica magna* ([link](https://en.wikipedia.org/wiki/Didactica_Magna)) | 1657 | Teach from the easier to the harder, one step resting on the last. The course ladder runs home row, whole keyboard, straight accents, háček, kroužek (`src-tauri/src/lessons.rs`), and a lesson unlocks only after a clean run. |
+| Erasmus, *De ratione studii*, and the humanist commonplace book ([link](https://en.wikipedia.org/wiki/Commonplace_book)) | 1511 | The humanists learned a text by copying its passages in their own hand. Datlino's drill text is the student's own notes, typed out sentence by sentence. |
 | Hermann Ebbinghaus, *Über das Gedächtnis* ([link](https://en.wikipedia.org/wiki/Forgetting_curve)); Jarrett Ye, FSRS ([link](https://github.com/open-spaced-repetition/fsrs4anki/wiki/The-Algorithm)) | 1885 / 2022 | Forgetting follows a curve that review resets. Every sentence typed from the student's notes gets a stability and a due date (FSRS-4.5, `src-tauri/src/fsrs.rs`), and due sentences come before new ones. |
 | Henry L. Roediger and Jeffrey D. Karpicke, "Test-enhanced learning", *Psychological Science* 17 ([link](https://doi.org/10.1111/j.1467-9280.2006.01693.x)) | 2006 | Recalling beats rereading. The cloze drill blanks the longest content word of a sentence from the student's notes and the student types it from memory. |
 | Robert A. Bjork, desirable difficulties ([link](https://en.wikipedia.org/wiki/Desirable_difficulty)) | 1994 | Harder practice that slows today's score helps retention. The cloze drill and the dictation mode make typing harder on purpose; the lesson target is written in words that put accuracy before speed ("píšeš v klidu, ne na rychlost", `lessons::human_target`). |
@@ -37,9 +39,9 @@ proposal is not built.
 
 | Move | What the student sees | From | Metric | Status |
 |---|---|---|---|---|
-| Your own notes as the drill | Učím se obsah: Markdown, PDF and scanned pages become sentences to type, found by topic across all documents (17118c2, 7a8bc49, 23 Apr 2026) | Montessori, the prepared environment | none (`kpi_source: none`) | live, pending review |
+| Your own notes as the drill | Učím se obsah: Markdown, PDF and scanned pages become sentences to type, found by topic across all documents (17118c2, 7a8bc49, 23 Apr 2026) | Montessori, the prepared environment; Erasmus, the commonplace book | none (`kpi_source: none`) | live, pending review |
 | Modes named by their principle | Each mode card says which principle it uses (mode-meta.ts) | Montessori | none | live, pending review |
-| Diacritics as a lesson of their own | The course runs from the home row to straight accents, then háček, then kroužek (lessons 10–12, `src-tauri/src/lessons.rs`); dead keys handled (000c1ad) | Montessori, isolation of difficulty | none | live, pending review |
+| Diacritics as a lesson of their own | The course runs from the home row to straight accents, then háček, then kroužek (lessons 10–12, `src-tauri/src/lessons.rs`); dead keys handled (000c1ad) | Montessori, isolation of difficulty; Comenius, easier to harder | none | live, pending review |
 | Spaced review | Sentences typed before come back when due, ahead of new ones (8e536a2, 24 Apr 2026) | Ebbinghaus, Ye | none | live, pending review |
 | Cloze from your notes | A word is blanked; the student types it from memory, and the summary reveals it (8e536a2) | Roediger and Karpicke, Bjork | none | live, pending review |
 | Predict, then reflect | Before a session: "Kolik procent znaků napíšeš správně?" After: difficulty 1–5 and a note (8e536a2) | Brier | none | live, pending review |
@@ -67,6 +69,16 @@ jako kalibrační bod."
 - **Recommendation:** B. Knowing how well you judge your own work is the part only Datlino
   offers, and it comes from Pavol's own field, analytics and calibration. The streak and badges
   are what the standard refuses. If Datlino stays parked, B still costs under a day.
+
+Considered for a second proposal and dropped, one line each. A commonplace-book page where the
+student keeps one sentence per session (Erasmus): a new mechanic for a parked product with no
+student yet, so it waits for a named one (Art. VI). Slow typing as *ruminatio*, after *lectio
+divina*: religious framing on a secular study tool; Art. III passes faith on through persons and
+invitation, not through a tool's wording. A deadpan line from
+the woodpecker on the summary (the humour sense of the flywheel's chili kit): it would give the
+logo the character role this file says to keep it out of. Dictation framed as the Czech school
+*diktát*: the move exists; a new name changes nothing the student sees. Proposal 1 stays the
+only one because it keeps a promise the summary already makes.
 
 ## Visual signature
 
