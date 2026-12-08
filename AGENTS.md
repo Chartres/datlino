@@ -26,6 +26,7 @@ There is no `npm test` script — `npm run check` is the typecheck gate and `car
 ## Personas
 `docs/PERSONAS.md` holds the persona journeys and maps each to its Playwright spec and Rust test.
 A feature is buildable only when it names the persona journey it serves and the step it improves.
+`FOUNDER-CASES.md` lists real cases with known answers; sweeps and release candidates check them.
 
 ## Run / verify a change in the real app
 ```bash
