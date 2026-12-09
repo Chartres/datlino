@@ -13,7 +13,7 @@ jobs:
   gate:
     runs-on: macos-15 # tauri deps; matches the release runner
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Release matrix still ships every platform
         run: |
           for n in macos-arm macos-intel linux windows; do
@@ -22,7 +22,7 @@ jobs:
           grep -q '"icons/icon.ico"' src-tauri/tauri.conf.json || { echo "Windows build needs icons/icon.ico"; exit 1; }
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm ci
