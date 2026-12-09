@@ -62,8 +62,8 @@ Ninth grade; her mother installed the app. Writes essays slower than her classma
      feedback through **Napiš nám** and sees "Díky".
 - **Done:** first lesson finished and the next one unlocked, before her mother checks in.
 - **Watch for:** lesson targets read "Cíl: 10 WPM · 92% přesnost", which the spec itself
-  flags as not her language; her profile says a Windows family laptop, and v0.1.0 ships
-  only `Datlino_0.1.0_aarch64.dmg` (Apple Silicon), so on that laptop she cannot start.
+  flags as not her language; her profile says a Windows family laptop; v0.1.0 ships only an Apple Silicon DMG,
+  and the Windows installer (unsigned, so SmartScreen warns) arrives with the next release.
 
 ## P3 · Filip — a beginner who wants to see where his fingers go
 
@@ -129,7 +129,7 @@ library.
 - **Done:** the stavovské povstání passages from her sources typed and remembered.
 - **Watch for:** the fixtures stop at 15 documents and the chapter-listing test at about 120
   chapters; her profile says about 200 PDFs and 2000 chapters, untested; the first
-  embedding pass on a large library blocks the UI (enriched profile). Her profile also says Windows: no build.
+  embedding pass on a large library blocks the UI (enriched profile). Her profile also says Windows: v0.1.0 has no build; the next release carries one.
 
 ## P7 · Martin — a technical user who wants control
 
@@ -146,8 +146,8 @@ Gymnázium, English and French exams ahead, codes on the side; reads every setti
      (`martin_studies_one_chapter_end_to_end`).
 - **Done:** one grammar chapter typed with the provider he chose.
 - **Watch for:** switching provider must reset stale vectors
-  (`switching_embedding_provider_resets_stale_vectors`); he runs Arch Linux and there is no
-  Linux build on the release.
+  (`switching_embedding_provider_resets_stale_vectors`); he runs Arch Linux; v0.1.0 has no
+  Linux build, the next release carries an AppImage and a .deb.
 
 ---
 
@@ -170,6 +170,6 @@ GoodNotes export.
 
 - No real student has walked any journey; the record shows 0 downloads.
 - P2, P6 and P7 describe Windows or Linux machines; the only release asset is an Apple
-  Silicon DMG. Either those personas move to a Mac or the release matrix ships the other
-  builds.
+  Silicon DMG. The release workflow now builds Windows and Linux too (CI fails if the
+  matrix drops one); they reach users with the next tagged release.
 - P1 and P6 exam-prep steps record where the browser lands instead of asserting it.

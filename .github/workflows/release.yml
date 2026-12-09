@@ -7,10 +7,12 @@ name: Release
 # functional artefacts for smoke testing.
 #
 # Matrix:
-#   macOS-14 (arm64) → .dmg + .app  (universal if lipo works; else arm64)
-#   macOS-13 (x64)   → .dmg         (Intel Macs)
-#   ubuntu-latest    → .AppImage + .deb
-#   windows-latest   → .msi + .exe
+#   macos-15 (arm64)       → .dmg + .app
+#   macos-15-intel (x64)   → .dmg         (Intel Macs)
+#   ubuntu-latest          → .AppImage + .deb
+#   windows-latest         → .msi + .exe (NSIS installer; unsigned without WINDOWS_CERTIFICATE)
+#
+# CI (ci.yml) fails if a platform leaves this matrix.
 #
 # Secrets the pipeline reads when present:
 #   APPLE_CERTIFICATE           base64 of the Developer-ID .p12
@@ -48,7 +50,7 @@ jobs:
             rust_target: aarch64-apple-darwin
             bundle_args: ''
           - name: macos-intel
-            os: macos-13
+            os: macos-15-intel  # macos-13 retired; a queued job never starts
             rust_target: x86_64-apple-darwin
             bundle_args: ''
           - name: linux
