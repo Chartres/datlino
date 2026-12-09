@@ -2,7 +2,6 @@
   import { goto } from '$app/navigation';
   import { api } from '$lib/api';
   import { currentSession } from '$lib/session-store.svelte';
-  import { badgeLabels } from '$lib/mode-meta';
   import FeedbackCard from '$lib/FeedbackCard.svelte';
   import { sessionCompleted } from '$lib/flywheel';
 
@@ -59,23 +58,9 @@
       <span class="n">{summary.accuracy_pct.toFixed(0)}%</span>
       <span class="u">přesnost</span>
     </div>
-    <div class="big accent">
-      <span class="n">+{summary.xp_earned}</span>
-      <span class="u">XP</span>
-    </div>
   </section>
 
   <section class="grid">
-    <div class="card">
-      <h3>Úroveň</h3>
-      <p class="big-text">L{summary.level}</p>
-      <p class="muted">{summary.total_xp} XP celkem</p>
-    </div>
-    <div class="card">
-      <h3>Série</h3>
-      <p class="big-text">🔥 {summary.current_streak}</p>
-      <p class="muted">nejdelší: {summary.longest_streak}</p>
-    </div>
     <div class="card">
       <h3>Napsáno</h3>
       <p class="big-text">{summary.words_typed}</p>
@@ -89,17 +74,6 @@
       </p>
     </div>
   </section>
-
-  {#if summary.badges_awarded.length}
-    <section>
-      <h3>Nové odznaky</h3>
-      <ul class="badges">
-        {#each summary.badges_awarded as code}
-          <li class="badge-new">✦ {badgeLabels[code] ?? code}</li>
-        {/each}
-      </ul>
-    </section>
-  {/if}
 
   {#if summary.weak_preview.length}
     <section>
@@ -211,9 +185,6 @@
     text-transform: uppercase;
     letter-spacing: 0.05em;
   }
-  .big.accent .n {
-    color: #b3271f;
-  }
 
   .grid {
     display: grid;
@@ -238,22 +209,6 @@
     font-size: 1.4rem;
     font-weight: 600;
     color: #1c1917;
-  }
-
-  .badges {
-    list-style: none;
-    padding: 0;
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-  }
-  .badge-new {
-    padding: 0.35rem 0.75rem;
-    background: rgba(179, 39, 31, 0.08);
-    color: #b3271f;
-    border-radius: 4px;
-    font-size: 0.9rem;
-    font-weight: 600;
   }
 
   .weak {

@@ -1,6 +1,6 @@
 //! Extended persona + journey tests covering the Week 5/6 features:
 //! OCR dispatch, rephrase mode + styles (including Thing-Explainer),
-//! multi-day streak maths, and large-corpus behaviour.
+//! baselines across sessions, and large-corpus behaviour.
 //!
 //! We don't hit the network or shell out — `tesseract` and Claude stay
 //! exercised by unit tests in their own modules. Here we drive the pieces
@@ -134,13 +134,13 @@ fn lucie_with_many_documents_gets_fast_chapter_listing() {
     assert!(!plan.sentences.is_empty());
 }
 
-// ---------- Journey: 5-day study ritual, streak grows, baseline climbs ----------
+// ---------- Journey: six sessions, baseline climbs ----------
 
 #[test]
-fn paja_five_day_ritual_streak_and_baseline_climb() {
+fn paja_six_sessions_set_a_baseline() {
     let mut conn = db::open_in_memory().unwrap();
     // Light warmup-style content so the session always returns something.
-    for day in 1..=5 {
+    for _ in 1..=6 {
         let req = SessionRequest {
             mode: PracticeMode::Diacritics,
             alpha: 0.0,
@@ -155,48 +155,10 @@ fn paja_five_day_ritual_streak_and_baseline_climb() {
             .map(|s| simulate_clean_typing(&s.text))
             .collect();
         progress::finalize_session(&mut conn, 1, plan.session_id, &attempts).unwrap();
-
-        // Manually advance `last_session_date` one day at a time so the
-        // streak logic sees consecutive days (real clock would take 5 days).
-        conn.execute(
-            "UPDATE user_profile SET last_session_date = date('now', 'localtime', ?1 || ' days')",
-            rusqlite::params![format!("-{}", 5 - day)],
-        )
-        .unwrap();
     }
 
-    // Simulate one more day having passed, then finalise a 6th session —
-    // streak should reach 6.
-    let req = SessionRequest {
-        mode: PracticeMode::Diacritics,
-        alpha: 0.0,
-        target_duration_s: 120,
-        ..Default::default()
-    };
-    let plan = session::create_session(&mut conn, 1, &req).unwrap();
-    let attempts: Vec<_> = plan
-        .sentences
-        .iter()
-        .take(3)
-        .map(|s| simulate_clean_typing(&s.text))
-        .collect();
-    // Reset the profile's last-seen to yesterday so our 6th session
-    // extends the streak rather than resetting it.
-    conn.execute(
-        "UPDATE user_profile SET last_session_date = date('now', 'localtime', '-1 day')",
-        [],
-    )
-    .unwrap();
-
-    let summary = progress::finalize_session(&mut conn, 1, plan.session_id, &attempts).unwrap();
-    assert!(
-        summary.current_streak >= 2,
-        "streak should grow across consecutive days, got {}",
-        summary.current_streak
-    );
-    assert!(summary.total_xp > 0);
     let view = progress::user_profile_view(&conn, 1).unwrap();
-    assert!(view.total_sessions >= 6);
+    assert_eq!(view.total_sessions, 6);
     assert!(
         view.wpm_baseline.is_some(),
         "baseline should be established after multiple sessions"

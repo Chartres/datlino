@@ -1,11 +1,11 @@
 <script lang="ts">
   import { api } from '$lib/api';
   import { profile } from '$lib/profile.svelte';
-  import { badgeLabels } from '$lib/mode-meta';
-  import type { SessionHistoryRow, WeakNgram } from '$lib/types';
+  import type { CalibrationReport, SessionHistoryRow, WeakNgram } from '$lib/types';
 
   let history = $state<SessionHistoryRow[]>([]);
   let weak = $state<WeakNgram[]>([]);
+  let calibration = $state<CalibrationReport | null>(null);
   let loading = $state(true);
 
   $effect(() => {
@@ -15,7 +15,11 @@
   async function reload() {
     loading = true;
     try {
-      [history, weak] = await Promise.all([api.getHistory(30), api.getWeakNgrams(20)]);
+      [history, weak, calibration] = await Promise.all([
+        api.getHistory(30),
+        api.getWeakNgrams(20),
+        api.calibrationReport(30)
+      ]);
     } finally {
       loading = false;
     }
@@ -55,24 +59,13 @@
 <section>
   <h2>Pokrok</h2>
   <p class="muted">
-    Všechny tvé scores, slabá místa a odznaky na jednom místě. Nic ti tady
-    nikdo neukradne — streaks vycházejí z reálného psaní, nikoli z
-    přihlášení do aplikace.
+    Rychlost, přesnost, slabá místa a to, jak dobře odhaduješ vlastní
+    výkon.
   </p>
 </section>
 
 {#if profile.data}
   <section class="profile-grid">
-    <div class="card">
-      <h3>Úroveň</h3>
-      <p class="big">L{profile.data.level}</p>
-      <p class="muted">{profile.data.total_xp} XP · {profile.data.total_sessions} sezení</p>
-    </div>
-    <div class="card">
-      <h3>Série</h3>
-      <p class="big">🔥 {profile.data.current_streak}</p>
-      <p class="muted">nejdelší: {profile.data.longest_streak}</p>
-    </div>
     <div class="card">
       <h3>WPM baseline</h3>
       <p class="big">
@@ -89,10 +82,67 @@
           ? `${profile.data.accuracy_baseline.toFixed(0)} %`
           : '—'}
       </p>
-      <p class="muted">vážený průměr</p>
+      <p class="muted">vážený průměr · {profile.data.total_sessions} sezení</p>
     </div>
   </section>
 {/if}
+
+<section>
+  <h3>Odhad a výsledek</h3>
+  {#if !calibration || calibration.points.length === 0}
+    <p class="muted">
+      Před každým sezením odhadneš, kolik procent znaků napíšeš správně.
+      Tady pak uvidíš odhad vedle výsledku.
+    </p>
+  {:else}
+    {#if calibration.gap_words}
+      <p class="gap">
+        {calibration.gap_words.charAt(0).toUpperCase() + calibration.gap_words.slice(1)}.
+      </p>
+      <p class="muted">
+        Průměr ze sezení, kde máš odhad i výsledek
+        ({calibration.points.filter((p) => p.actual !== null).length}).
+      </p>
+    {/if}
+    <table class="cal">
+      <thead>
+        <tr>
+          <th>Kdy</th>
+          <th>Odhad</th>
+          <th>Výsledek</th>
+          <th>Rozdíl</th>
+          <th class="track-col" aria-hidden="true"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each calibration.points as p (p.session_id)}
+          <tr>
+            <td>{formatDate(p.created_at)}</td>
+            <td>{p.predicted.toFixed(0)} %</td>
+            <td>{p.actual !== null ? `${p.actual.toFixed(0)} %` : '—'}</td>
+            <td>
+              {#if p.actual !== null}
+                {@const d = Math.round(p.predicted - p.actual)}
+                {d > 0 ? `+${d}` : d}
+              {:else}
+                —
+              {/if}
+            </td>
+            <td class="track-col" aria-hidden="true">
+              <div class="track">
+                <span class="dot forecast" style="left: {p.predicted}%"></span>
+                {#if p.actual !== null}
+                  <span class="dot result" style="left: {p.actual}%"></span>
+                {/if}
+              </div>
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+    <p class="muted legend">○ odhad · ● výsledek · Rozdíl = odhad − výsledek v procentních bodech</p>
+  {/if}
+</section>
 
 {#if wpmSeries.length > 1}
   <section>
@@ -140,19 +190,6 @@
 </section>
 
 <section>
-  <h3>Odznaky</h3>
-  {#if profile.data && profile.data.badges.length}
-    <ul class="badges">
-      {#each profile.data.badges as code}
-        <li class="badge">{badgeLabels[code] ?? code}</li>
-      {/each}
-    </ul>
-  {:else}
-    <p class="muted">Zatím žádné. První sezení ti jeden přinese.</p>
-  {/if}
-</section>
-
-<section>
   <h3>Historie sezení</h3>
   {#if history.length === 0}
     <p class="muted">Žádná dokončená sezení.</p>
@@ -164,7 +201,6 @@
           <th>Mód</th>
           <th>WPM</th>
           <th>Přesnost</th>
-          <th>XP</th>
         </tr>
       </thead>
       <tbody>
@@ -174,7 +210,6 @@
             <td>{modeLabel(row.mode)}</td>
             <td>{row.summary ? row.summary.wpm.toFixed(0) : '—'}</td>
             <td>{row.summary ? row.summary.accuracy_pct.toFixed(0) + '%' : '—'}</td>
-            <td>+{row.xp_earned}</td>
           </tr>
         {/each}
       </tbody>
@@ -269,20 +304,43 @@
     white-space: nowrap;
   }
 
-  .badges {
-    list-style: none;
-    padding: 0;
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-  }
-  .badge {
-    padding: 0.35rem 0.75rem;
-    background: rgba(179, 39, 31, 0.08);
-    color: #b3271f;
-    border-radius: 4px;
-    font-size: 0.85rem;
+  .gap {
+    margin: 0 0 0.25rem;
+    font-size: 1.2rem;
     font-weight: 600;
+    color: #b3271f;
+  }
+  .cal {
+    margin-top: 0.75rem;
+  }
+  .track-col {
+    width: 40%;
+  }
+  .track {
+    position: relative;
+    height: 10px;
+    background: rgba(28, 25, 23, 0.06);
+    border-radius: 5px;
+  }
+  .dot {
+    position: absolute;
+    top: 50%;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    box-sizing: border-box;
+  }
+  .dot.forecast {
+    border: 2px solid #292524;
+    background: #fffaf2;
+  }
+  .dot.result {
+    background: #b3271f;
+  }
+  .legend {
+    margin-top: 0.4rem;
+    font-size: 0.8rem;
   }
 
   table {

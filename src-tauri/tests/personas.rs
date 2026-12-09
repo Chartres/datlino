@@ -7,7 +7,7 @@
 //!
 //! * **Paja** — maturita student with Czech history notes (markdown + PDF).
 //!   Uses ExamPrep to pull whole chapters matching her exam topic, types
-//!   through them, sees her level and streak update.
+//!   through them, sees her speed, accuracy and weak keys update.
 //!
 //! * **Martin** — language learner with English + German notes. Prefers
 //!   Chapter mode because he wants to study a specific grammar section
@@ -132,20 +132,13 @@ fn paja_prepares_for_maturita_with_exam_prep() {
     let summary = progress::finalize_session(&mut conn, 1, plan.session_id, &attempts).unwrap();
 
     // What her experience looks like right after.
-    assert!(summary.xp_earned > 0, "earned XP");
     assert!(summary.wpm > 20.0, "wpm realistic for 120ms/key");
     assert!(summary.accuracy_pct > 80.0, "mostly correct");
-    assert!(
-        summary.badges_awarded.contains(&"first_session".to_string()),
-        "first-session badge"
-    );
-    assert_eq!(summary.current_streak, 1);
 
     // Step 3: she comes back to the progress page — the profile reflects
     // the session and she has at least one recorded weak bigram to work on.
     let view = progress::user_profile_view(&conn, 1).unwrap();
     assert_eq!(view.total_sessions, 1);
-    assert!(view.total_xp > 0);
     let history = progress::session_history(&conn, 1, 10).unwrap();
     assert_eq!(history.len(), 1);
     assert_eq!(history[0].mode, "content");
@@ -272,7 +265,7 @@ fn eliska_starts_without_a_library_and_still_gets_a_session() {
     assert!(!plan.sentences.is_empty(), "Diacritics drill always generates");
     assert!(plan.sentences.iter().all(|s| s.is_generated));
 
-    // She completes her first drill. First-session badge + streak = 1.
+    // She completes her first drill.
     let attempts: Vec<_> = plan
         .sentences
         .iter()
@@ -281,10 +274,7 @@ fn eliska_starts_without_a_library_and_still_gets_a_session() {
         .collect();
     let summary =
         progress::finalize_session(&mut conn, 1, plan.session_id, &attempts).unwrap();
-    assert_eq!(summary.current_streak, 1);
     assert_eq!(summary.sentences_completed, 3);
-    assert!(summary.badges_awarded.contains(&"first_session".to_string()));
-    assert_eq!(summary.level, 0, "level stays 0 on a tiny first drill");
 }
 
 // ---------- Journey: embedding provider switch invalidates old vectors ----------

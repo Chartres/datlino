@@ -1,21 +1,15 @@
-//! Progress + light gamification.
+//! Progress and calibration.
 //!
 //! We finalise a session by aggregating its attempts, updating the user's
-//! n-gram stats, then updating the profile (XP, streak, baselines) and
-//! awarding any badges that were unlocked this session.
+//! n-gram stats and baselines, and stamping the session's accuracy next to
+//! the student's pre-session forecast (the `calibration` table).
 //!
-//! Design notes (aligned with the brief):
-//! * Streaks measured in local days; a broken streak resets to 1 — no guilt
-//!   messaging, just a quiet counter reset. The mascot shrugs.
-//! * XP rewards accuracy over volume: `xp = round(words × (accuracy/100)^2)`.
-//!   Typing 500 chars at 60 % accuracy scores the same as 180 chars at 100 %.
-//! * Level = floor(sqrt(total_xp / 10)). Each level roughly doubles the
-//!   previous one's cost — gentle progression that never taps out.
-//! * Badges exist for shape, not for addiction. Each code is unique per
-//!   user and never re-awarded.
+//! Level, XP, the streak and badges were removed on 9 Dec 2026 (SIGNATURE.md
+//! proposal 1). Their columns and the `badge` table stay in the database,
+//! unread, so old data is left as it was.
 
 use anyhow::Result;
-use chrono::{Local, NaiveDate};
+use chrono::Local;
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 
@@ -52,16 +46,10 @@ pub struct SessionSummary {
     pub session_id: i64,
     pub wpm: f64,
     pub accuracy_pct: f64,
-    pub xp_earned: i64,
-    pub total_xp: i64,
-    pub level: i64,
-    pub current_streak: i64,
-    pub longest_streak: i64,
     pub words_typed: i64,
     pub characters_typed: i64,
     pub sentences_completed: i64,
     pub sentences_attempted: i64,
-    pub badges_awarded: Vec<String>,
     pub weak_preview: Vec<pedagogy::WeakNgram>,
     /// Populated when the session was an IntroLesson and the student just
     /// crossed the lesson's mastery bar this session.
@@ -139,14 +127,10 @@ pub fn finalize_session(
         0.0
     };
     let words_typed = (characters_typed as f64 / 5.0).round() as i64;
-    let xp_earned = xp_for_session(words_typed, accuracy_pct);
 
-    // --- 3. Update user profile (xp, streak, baselines) ---
+    // --- 3. Update user profile (session count, baselines) ---
     let profile_before = read_profile(conn, user_id)?;
     let today = Local::now().date_naive();
-    let new_streak = streak_after(&profile_before, today);
-    let longest = profile_before.longest_streak.max(new_streak);
-    let total_xp = profile_before.total_xp + xp_earned;
     let total_sessions = profile_before.total_sessions + 1;
 
     let wpm_baseline = blended_baseline(profile_before.wpm_baseline, wpm);
@@ -154,18 +138,12 @@ pub fn finalize_session(
 
     conn.execute(
         "UPDATE user_profile
-         SET total_xp = ?1,
-             current_streak = ?2,
-             longest_streak = ?3,
-             last_session_date = ?4,
-             total_sessions = ?5,
-             wpm_baseline = ?6,
-             accuracy_baseline = ?7
-         WHERE id = ?8",
+         SET last_session_date = ?1,
+             total_sessions = ?2,
+             wpm_baseline = ?3,
+             accuracy_baseline = ?4
+         WHERE id = ?5",
         params![
-            total_xp,
-            new_streak,
-            longest,
             today.to_string(),
             total_sessions,
             wpm_baseline,
@@ -174,14 +152,11 @@ pub fn finalize_session(
         ],
     )?;
 
-    // --- 4. Badges ---
-    let badges_awarded = award_badges(
-        conn,
-        user_id,
-        total_sessions,
-        new_streak,
-        accuracy_pct,
-        wpm,
+    // --- 4. Calibration: put the result next to the forecast, if one was made.
+    // The reflection may overwrite it with the same number later.
+    conn.execute(
+        "UPDATE calibration SET actual_accuracy_pct = ?1 WHERE session_id = ?2",
+        params![accuracy_pct, session_id],
     )?;
 
     // --- 4b. Intro lesson progress (only for IntroLesson sessions) ---
@@ -190,29 +165,22 @@ pub fn finalize_session(
 
     // --- 5. Write summary + finalise session row ---
     let weak_preview = pedagogy::weak_ngrams(conn, user_id, 5)?;
-    let level = level_for_xp(total_xp);
     let summary = SessionSummary {
         session_id,
         wpm,
         accuracy_pct,
-        xp_earned,
-        total_xp,
-        level,
-        current_streak: new_streak,
-        longest_streak: longest,
         words_typed,
         characters_typed,
         sentences_completed,
         sentences_attempted: attempts.len() as i64,
-        badges_awarded,
         weak_preview,
         lesson_mastered,
         lesson_progress,
     };
     let summary_json = serde_json::to_string(&summary)?;
     conn.execute(
-        "UPDATE session SET finished_at = ?1, xp_earned = ?2, summary_json = ?3 WHERE id = ?4",
-        params![now_unix(), xp_earned, summary_json, session_id],
+        "UPDATE session SET finished_at = ?1, summary_json = ?2 WHERE id = ?3",
+        params![now_unix(), summary_json, session_id],
     )?;
 
     Ok(summary)
@@ -227,15 +195,6 @@ fn attempt_wpm(a: &AttemptRecord) -> f64 {
     (chars / 5.0) / (ms as f64 / 60_000.0)
 }
 
-fn xp_for_session(words_typed: i64, accuracy_pct: f64) -> i64 {
-    let acc = (accuracy_pct / 100.0).clamp(0.0, 1.0);
-    (words_typed as f64 * acc.powi(2)).round() as i64
-}
-
-pub fn level_for_xp(total_xp: i64) -> i64 {
-    ((total_xp.max(0) as f64 / 10.0).sqrt()).floor() as i64
-}
-
 fn blended_baseline(previous: Option<f64>, observed: f64) -> f64 {
     match previous {
         Some(p) => 0.7 * p + 0.3 * observed,
@@ -245,10 +204,6 @@ fn blended_baseline(previous: Option<f64>, observed: f64) -> f64 {
 
 #[derive(Debug, Default)]
 struct Profile {
-    total_xp: i64,
-    current_streak: i64,
-    longest_streak: i64,
-    last_session_date: Option<String>,
     total_sessions: i64,
     wpm_baseline: Option<f64>,
     accuracy_baseline: Option<f64>,
@@ -256,40 +211,18 @@ struct Profile {
 
 fn read_profile(conn: &Connection, user_id: i64) -> Result<Profile> {
     let p = conn.query_row(
-        "SELECT total_xp, current_streak, longest_streak, last_session_date,
-                total_sessions, wpm_baseline, accuracy_baseline
+        "SELECT total_sessions, wpm_baseline, accuracy_baseline
          FROM user_profile WHERE id = ?1",
         params![user_id],
         |r| {
             Ok(Profile {
-                total_xp: r.get(0)?,
-                current_streak: r.get(1)?,
-                longest_streak: r.get(2)?,
-                last_session_date: r.get(3)?,
-                total_sessions: r.get(4)?,
-                wpm_baseline: r.get(5)?,
-                accuracy_baseline: r.get(6)?,
+                total_sessions: r.get(0)?,
+                wpm_baseline: r.get(1)?,
+                accuracy_baseline: r.get(2)?,
             })
         },
     )?;
     Ok(p)
-}
-
-/// Proper streak math with access to the previous value (the signatureless
-/// helper above was keeping control flow tidy; the real advance lives here).
-fn streak_after(prev: &Profile, today: NaiveDate) -> i64 {
-    let Some(prev_date) = prev
-        .last_session_date
-        .as_deref()
-        .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
-    else {
-        return 1;
-    };
-    match (today - prev_date).num_days() {
-        0 => prev.current_streak.max(1),
-        1 => prev.current_streak + 1,
-        _ => 1,
-    }
 }
 
 /// Update `intro_lesson_progress` when this session was an IntroLesson.
@@ -512,71 +445,19 @@ fn update_fsrs(
     Ok(())
 }
 
-fn award_badges(
-    conn: &mut Connection,
-    user_id: i64,
-    total_sessions: i64,
-    streak: i64,
-    accuracy: f64,
-    wpm: f64,
-) -> Result<Vec<String>> {
-    let candidates: Vec<(&'static str, bool)> = vec![
-        ("first_session", total_sessions == 1),
-        ("five_sessions", total_sessions == 5),
-        ("twenty_sessions", total_sessions == 20),
-        ("streak_3", streak >= 3),
-        ("streak_7", streak >= 7),
-        ("streak_30", streak >= 30),
-        ("accuracy_95", accuracy >= 95.0),
-        ("wpm_30", wpm >= 30.0),
-        ("wpm_40", wpm >= 40.0),
-        ("wpm_50", wpm >= 50.0),
-    ];
-    let mut awarded = Vec::new();
-    for (code, earned) in candidates {
-        if !earned {
-            continue;
-        }
-        let rows = conn.execute(
-            "INSERT OR IGNORE INTO badge(user_id, code, earned_at) VALUES (?1, ?2, ?3)",
-            params![user_id, code, now_unix()],
-        )?;
-        if rows > 0 {
-            awarded.push(code.to_string());
-        }
-    }
-    Ok(awarded)
-}
-
 #[derive(Debug, Serialize)]
 pub struct UserProfileView {
-    pub total_xp: i64,
-    pub level: i64,
-    pub current_streak: i64,
-    pub longest_streak: i64,
     pub total_sessions: i64,
     pub wpm_baseline: Option<f64>,
     pub accuracy_baseline: Option<f64>,
-    pub badges: Vec<String>,
 }
 
 pub fn user_profile_view(conn: &Connection, user_id: i64) -> Result<UserProfileView> {
     let p = read_profile(conn, user_id)?;
-    let mut stmt =
-        conn.prepare("SELECT code FROM badge WHERE user_id = ?1 ORDER BY earned_at ASC")?;
-    let badges: Vec<String> = stmt
-        .query_map(params![user_id], |r| r.get::<_, String>(0))?
-        .filter_map(|r| r.ok())
-        .collect();
     Ok(UserProfileView {
-        total_xp: p.total_xp,
-        level: level_for_xp(p.total_xp),
-        current_streak: p.current_streak,
-        longest_streak: p.longest_streak,
         total_sessions: p.total_sessions,
         wpm_baseline: p.wpm_baseline,
         accuracy_baseline: p.accuracy_baseline,
-        badges,
     })
 }
 
@@ -586,7 +467,6 @@ pub struct SessionHistoryRow {
     pub created_at: i64,
     pub mode: String,
     pub alpha: f64,
-    pub xp_earned: i64,
     pub summary: Option<serde_json::Value>,
 }
 
@@ -664,18 +544,58 @@ pub fn calibration_history(
     Ok(out)
 }
 
+/// The forecast record shown on Pokrok: each session's forecast and result,
+/// and the mean gap over the sessions that have both.
+#[derive(Debug, Serialize)]
+pub struct CalibrationReport {
+    pub points: Vec<CalibrationPoint>,
+    /// Mean of predicted − actual, in percentage points. Positive = the
+    /// student expects more than they type.
+    pub mean_gap: Option<f64>,
+    pub gap_words: Option<String>,
+}
+
+pub fn calibration_report(points: Vec<CalibrationPoint>) -> CalibrationReport {
+    let gaps: Vec<f64> = points
+        .iter()
+        .filter_map(|p| p.actual.map(|a| p.predicted - a))
+        .collect();
+    let mean_gap = (!gaps.is_empty()).then(|| gaps.iter().sum::<f64>() / gaps.len() as f64);
+    CalibrationReport {
+        gap_words: mean_gap.map(gap_words),
+        mean_gap,
+        points,
+    }
+}
+
+/// The gap in Czech, rounded to whole points: "odhaduješ o 6 bodů víc, než napíšeš".
+pub fn gap_words(gap: f64) -> String {
+    let n = gap.round() as i64;
+    if n == 0 {
+        return "odhaduješ přesně tolik, kolik napíšeš".to_string();
+    }
+    let k = n.abs();
+    let unit = match k {
+        1 => "bod",
+        2..=4 => "body",
+        _ => "bodů",
+    };
+    let side = if n > 0 { "víc" } else { "míň" };
+    format!("odhaduješ o {k} {unit} {side}, než napíšeš")
+}
+
 pub fn session_history(
     conn: &Connection,
     user_id: i64,
     limit: usize,
 ) -> Result<Vec<SessionHistoryRow>> {
     let mut stmt = conn.prepare(
-        "SELECT id, created_at, mode, alpha, xp_earned, summary_json
+        "SELECT id, created_at, mode, alpha, summary_json
          FROM session WHERE user_id = ?1 AND finished_at IS NOT NULL
          ORDER BY created_at DESC LIMIT ?2",
     )?;
     let rows = stmt.query_map(params![user_id, limit as i64], |r| {
-        let summary_raw: Option<String> = r.get(5)?;
+        let summary_raw: Option<String> = r.get(4)?;
         let summary: Option<serde_json::Value> = summary_raw
             .as_deref()
             .and_then(|s| serde_json::from_str(s).ok());
@@ -684,7 +604,6 @@ pub fn session_history(
             created_at: r.get(1)?,
             mode: r.get(2)?,
             alpha: r.get(3)?,
-            xp_earned: r.get(4)?,
             summary,
         })
     })?;
@@ -730,68 +649,57 @@ mod tests {
         }
     }
 
-    #[test]
-    fn xp_rewards_accuracy() {
-        assert!(xp_for_session(100, 100.0) > xp_for_session(100, 70.0));
-        assert_eq!(xp_for_session(100, 0.0), 0);
+    fn point(predicted: f64, actual: Option<f64>) -> CalibrationPoint {
+        CalibrationPoint { session_id: 0, predicted, actual, difficulty: None, created_at: 0 }
     }
 
     #[test]
-    fn level_is_gentle() {
-        assert_eq!(level_for_xp(0), 0);
-        assert_eq!(level_for_xp(10), 1);
-        assert_eq!(level_for_xp(40), 2);
-        assert_eq!(level_for_xp(90), 3);
+    fn calibration_gap_is_mean_of_predicted_minus_actual() {
+        let r = calibration_report(vec![
+            point(80.0, Some(74.0)),
+            point(90.0, Some(84.0)),
+            point(99.0, None), // skipped result: not counted
+        ]);
+        assert_eq!(r.mean_gap, Some(6.0));
+        assert_eq!(r.gap_words.as_deref(), Some("odhaduješ o 6 bodů víc, než napíšeš"));
+        assert_eq!(r.points.len(), 3);
     }
 
     #[test]
-    fn streak_advances_across_consecutive_days() {
-        let prev = Profile {
-            current_streak: 4,
-            last_session_date: Some("2026-04-22".into()),
-            ..Default::default()
-        };
-        let today = NaiveDate::parse_from_str("2026-04-23", "%Y-%m-%d").unwrap();
-        assert_eq!(streak_after(&prev, today), 5);
+    fn calibration_gap_words_cover_under_and_exact() {
+        assert_eq!(gap_words(-3.4), "odhaduješ o 3 body míň, než napíšeš");
+        assert_eq!(gap_words(1.0), "odhaduješ o 1 bod víc, než napíšeš");
+        assert_eq!(gap_words(0.4), "odhaduješ přesně tolik, kolik napíšeš");
+        assert_eq!(gap_words(-0.4), "odhaduješ přesně tolik, kolik napíšeš");
     }
 
     #[test]
-    fn streak_resets_after_gap() {
-        let prev = Profile {
-            current_streak: 10,
-            last_session_date: Some("2026-04-20".into()),
-            ..Default::default()
-        };
-        let today = NaiveDate::parse_from_str("2026-04-23", "%Y-%m-%d").unwrap();
-        assert_eq!(streak_after(&prev, today), 1);
+    fn calibration_report_without_results_has_no_gap() {
+        let r = calibration_report(vec![point(80.0, None)]);
+        assert_eq!(r.mean_gap, None);
+        assert_eq!(r.gap_words, None);
     }
 
     #[test]
-    fn streak_unchanged_same_day() {
-        let prev = Profile {
-            current_streak: 7,
-            last_session_date: Some("2026-04-23".into()),
-            ..Default::default()
-        };
-        let today = NaiveDate::parse_from_str("2026-04-23", "%Y-%m-%d").unwrap();
-        assert_eq!(streak_after(&prev, today), 7);
-    }
-
-    #[test]
-    fn finalize_awards_first_session_badge_and_xp() {
+    fn finalize_stamps_actual_accuracy_on_the_forecast() {
         let mut conn = db::open_in_memory().unwrap();
-        // Need a session row first.
         conn.execute(
             "INSERT INTO session(user_id, created_at, mode, alpha) VALUES (1, 0, 'warmup', 0.5)",
             [],
         )
         .unwrap();
         let session_id: i64 = conn.last_insert_rowid();
+        record_calibration_prediction(&conn, session_id, 90.0).unwrap();
 
-        let summary = finalize_session(&mut conn, 1, session_id, &[attempt("ahoj svete", &[])]).unwrap();
-        assert!(summary.xp_earned > 0);
-        assert!(summary.badges_awarded.contains(&"first_session".to_string()));
-        assert_eq!(summary.current_streak, 1);
+        // 1 wrong of 10 → 90 %; the student skips the reflection.
+        let summary =
+            finalize_session(&mut conn, 1, session_id, &[attempt("ahoj svete", &[2])]).unwrap();
+        assert!((summary.accuracy_pct - 90.0).abs() < 1e-9);
+
+        let points = calibration_history(&conn, 10).unwrap();
+        assert_eq!(points.len(), 1);
+        assert_eq!(points[0].actual, Some(summary.accuracy_pct));
+        assert_eq!(calibration_report(points).mean_gap, Some(0.0));
     }
 
     #[test]

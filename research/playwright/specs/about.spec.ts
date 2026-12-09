@@ -13,9 +13,7 @@ test.describe('/about — changelog surface', () => {
     await installMockTauri(
       page,
       defaultCorpus({
-        sessionsCompleted: 3,
-        totalXp: 120,
-        streak: 3
+        sessionsCompleted: 3
       })
     );
     openFile('paja', 'Co je nového v tomhle buildu?');

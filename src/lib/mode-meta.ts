@@ -74,16 +74,3 @@ export const modes: ModeMeta[] = [
 export function modeByCode(code: string): ModeMeta | undefined {
   return modes.find((m) => m.code === code);
 }
-
-export const badgeLabels: Record<string, string> = {
-  first_session: 'První sezení',
-  five_sessions: '5 sezení',
-  twenty_sessions: '20 sezení',
-  streak_3: '3 dny v řadě',
-  streak_7: '7 dní v řadě',
-  streak_30: 'Měsíc v řadě',
-  accuracy_95: '95 % přesnost',
-  wpm_30: '30 WPM',
-  wpm_40: '40 WPM',
-  wpm_50: '50 WPM'
-};

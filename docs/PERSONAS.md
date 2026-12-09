@@ -39,8 +39,8 @@ sentences is revision and typing practice at once: the product's one-liner.
   2. Click `habsburkove.md` → the whole document opens as a session.
   3. Back on `/study`: **Příprava na zkoušku**, topic "Habsburkové a jejich reformy v 17. a
      18. století" → **Začít**.
-  4. Finish the session; the level and streak update (five-day ritual in
-     `paja_five_day_ritual_streak_and_baseline_climb`).
+  4. Finish the session; Pokrok shows her forecast next to the result and the gap in words
+     (`calibration.spec.ts`; baselines over six sessions in `paja_six_sessions_set_a_baseline`).
 - **Done:** she has typed the Habsburk chapter in full and can say it back in the oral exam.
 - **Watch for:** step 3 only records where the browser lands (no assertion): an exam-prep
   topic that finds too little material leaves her stuck on `/study`; háčky and čárky are

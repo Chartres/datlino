@@ -6,9 +6,8 @@ The part of Datlino that could only have come from Pavol. Standard: flywheel
 
 Datlino has been parked in maintain since 25 Oct 2026 (0 downloads, 0 stars by its kill date).
 The learning mechanics below were built on 23–25 Apr 2026, before the signature standard, so
-they are listed as `live` and pending his review. Datlino also carries a level, an XP count, a
-streak with a 🔥 and ten badges, which the standard refuses; proposal 1 is about them. The
-proposal is not built.
+they are listed as `live` and pending his review. Proposal 1 (option B) was chosen on 9 Dec 2026
+and built: Pokrok shows calibration, and the level, XP, the 🔥 streak and badges are gone.
 
 ## Lineage
 
@@ -31,9 +30,8 @@ proposal is not built.
 - Rewrites that change the facts. The AI rephrase keeps names, dates, numbers and terms, and a
   rewrite below 0.85 similarity to the source is dropped (`src-tauri/src/rephrase.rs`).
 - Telemetry by default. Analytics are opt-in and off on first run.
-- Speed as the goal. XP is words × accuracy², so a fast, sloppy session earns less.
-- Still in the app, and refused by the standard: the 🔥 streak, levels, XP and badges. See
-  proposal 1.
+- Speed as the goal. The lesson target puts accuracy before speed.
+- The 🔥 streak, levels, XP and badges. Removed on 9 Dec 2026 (proposal 1, option B).
 
 ## Signature moves
 
@@ -46,7 +44,7 @@ proposal is not built.
 | Cloze from your notes | A word is blanked; the student types it from memory, and the summary reveals it (8e536a2) | Roediger and Karpicke, Bjork | none | live, pending review |
 | Predict, then reflect | Before a session: "Kolik procent znaků napíšeš správně?" After: difficulty 1–5 and a note (8e536a2) | Brier | none | live, pending review |
 | Dictation | Datlino reads sentences aloud in Czech and pauses when the student falls 8 characters behind (6f4b759) | Bjork | none | live, pending review |
-| Pokrok shows calibration | See proposal 1 | Brier, Montessori | none | proposed |
+| Pokrok shows calibration | Each session's forecast next to its result, and the mean gap in words: "Odhaduješ o 6 bodů víc, než napíšeš." (`progress::calibration_report`) | Brier, Montessori | none | live, 9 Dec 2026 |
 
 Metric: Datlino has no event stream and no users yet. A move can only be measured after a
 channel attempt; until then the honest check is a persona run on fixture data.
@@ -109,4 +107,5 @@ Constitution articles that bind it: II, VI, VIII.
 | 2026-04-24 | brand concepts | Concepts 1 and 3: the "Scholarly Peck" logo and the integrated icon | 870a9fb |
 | 2026-04-25 | (his own ask) | Persona forum, copy-paste remix, dictation, lesson targets in words | "Four user-requested features", 6f4b759 |
 | 2026-10-25 | gate review | Kill to maintain (parked, not archived) | product record |
-| open | proposal 1, and review of the seven live moves | not yet reviewed | this draft |
+| 2026-12-09 | proposal 1: A leave it, B calibration in place of level/XP/streak/badges, C as B but keep a plain streak | B | decision card 11, checkpoint-0912 |
+| open | review of the seven live moves | not yet reviewed | this draft |

@@ -8,6 +8,13 @@ Dates use the commit day. The `[ref]` handles point at backlog items in
 
 ## Unreleased
 
+**Pokrok shows how well you predict your accuracy.** Before each session
+Datlino asks "Kolik procent znaků napíšeš správně?". Pokrok now lists
+each forecast next to the result, with the gap in words, for example
+"Odhaduješ o 6 bodů víc, než napíšeš." The level, XP, the 🔥 streak and
+badges are gone from the header, the home page, the summary, Settings and
+Pokrok. Speed, accuracy, weak keys and history stay; saved data is kept.
+
 **Persona forum, free-tier copy-paste remix, dictation, human-readable
 lesson targets.** `[RES-005 PE-014 PE-004 UX-001]`
 
