@@ -57,13 +57,9 @@
       </p>
     {/if}
   </div>
-  {#if profile.data && profile.data.total_sessions > 0}
+  {#if profile.data?.wpm_baseline}
     <div class="strip">
-      <span><strong>L{profile.data.level}</strong> · {profile.data.total_xp} XP</span>
-      <span>🔥 {profile.data.current_streak} dní v řadě</span>
-      {#if profile.data.wpm_baseline}
-        <span>{profile.data.wpm_baseline.toFixed(0)} WPM průměr</span>
-      {/if}
+      <span>{profile.data.wpm_baseline.toFixed(0)} WPM průměr</span>
     </div>
   {/if}
 </section>
@@ -137,7 +133,6 @@
     color: #44403c;
     text-align: right;
   }
-  .strip strong { color: #b3271f; }
 
   .doors {
     display: grid;

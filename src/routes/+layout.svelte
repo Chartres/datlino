@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import { profile, refreshProfile } from '$lib/profile.svelte';
+  import { refreshProfile } from '$lib/profile.svelte';
 
   let { children } = $props();
 
@@ -41,12 +41,6 @@
         </a>
       {/each}
     </nav>
-    {#if profile.data}
-      <div class="profile-strip">
-        <span title="XP z dokončených sezení"><strong>L{profile.data.level}</strong> · {profile.data.total_xp} XP</span>
-        <span title="Série dnů s tréninkem">🔥 {profile.data.current_streak}</span>
-      </div>
-    {/if}
   </header>
   {@render children()}
 </main>
@@ -126,14 +120,4 @@
     font-weight: 600;
   }
 
-  .profile-strip {
-    display: flex;
-    gap: 1rem;
-    font-size: 0.9rem;
-    color: #44403c;
-  }
-
-  .profile-strip strong {
-    color: #b3271f;
-  }
 </style>

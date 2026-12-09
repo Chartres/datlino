@@ -11,8 +11,8 @@ export type MockCorpus = {
   watchedRoots: string[];
   lessonsPassed: string[];
   sessionsCompleted: number;
-  totalXp: number;
-  streak: number;
+  /** Forecast vs result per session, newest first, as `calibration_report` returns them. */
+  calibration: Array<{ session_id: number; predicted: number; actual: number | null; created_at: number }>;
   wpmBaseline: number | null;
   accuracyBaseline: number | null;
   anthropicKeyPresent: boolean;
@@ -25,8 +25,7 @@ export function defaultCorpus(overrides: Partial<MockCorpus> = {}): MockCorpus {
     watchedRoots: [],
     lessonsPassed: [],
     sessionsCompleted: 0,
-    totalXp: 0,
-    streak: 0,
+    calibration: [],
     wpmBaseline: null,
     accuracyBaseline: null,
     anthropicKeyPresent: false,
@@ -190,27 +189,17 @@ export async function installMockTauri(page: Page, corpus: MockCorpus) {
 
         case 'finalize_session': {
           state.sessionsCompleted += 1;
-          state.totalXp += 25;
-          state.streak += 1;
+          for (const p of state.calibration) if (p.session_id === args.sessionId) p.actual = 95;
           state.wpmBaseline = state.wpmBaseline ? state.wpmBaseline * 0.7 + 35 * 0.3 : 35;
           state.accuracyBaseline = state.accuracyBaseline ? state.accuracyBaseline * 0.7 + 95 * 0.3 : 95;
-          const badges: string[] = [];
-          if (state.sessionsCompleted === 1) badges.push('first_session');
-          if (state.streak === 3) badges.push('streak_3');
           return {
             session_id: args.sessionId,
             wpm: 35,
             accuracy_pct: 95,
-            xp_earned: 25,
-            total_xp: state.totalXp,
-            level: Math.floor(Math.sqrt(state.totalXp / 10)),
-            current_streak: state.streak,
-            longest_streak: state.streak,
             words_typed: 30,
             characters_typed: 150,
             sentences_completed: 3,
             sentences_attempted: 3,
-            badges_awarded: badges,
             weak_preview: [
               { ngram: 'řř', occurrences: 4, ema_latency_ms: 420, ema_error_rate: 0.18, weakness: 0.7 }
             ]
@@ -219,15 +208,36 @@ export async function installMockTauri(page: Page, corpus: MockCorpus) {
 
         case 'get_profile':
           return {
-            total_xp: state.totalXp,
-            level: Math.floor(Math.sqrt(state.totalXp / 10)),
-            current_streak: state.streak,
-            longest_streak: state.streak,
             total_sessions: state.sessionsCompleted,
             wpm_baseline: state.wpmBaseline,
-            accuracy_baseline: state.accuracyBaseline,
-            badges: state.streak >= 3 ? ['first_session', 'streak_3'] : state.sessionsCompleted > 0 ? ['first_session'] : []
+            accuracy_baseline: state.accuracyBaseline
           };
+
+        case 'record_calibration_prediction':
+          state.calibration.unshift({
+            session_id: args.sessionId,
+            predicted: args.predictedAccuracyPct,
+            actual: null,
+            created_at: Date.now() / 1000
+          });
+          return null;
+
+        case 'calibration_report': {
+          // ponytail: mirrors progress::calibration_report in Rust, which has the unit tests.
+          const points = state.calibration.map((p: any) => ({ ...p, difficulty: null }));
+          const gaps = points.filter((p: any) => p.actual !== null).map((p: any) => p.predicted - p.actual);
+          const mean = gaps.length ? gaps.reduce((a: number, b: number) => a + b, 0) / gaps.length : null;
+          let words: string | null = null;
+          if (mean !== null) {
+            const n = Math.round(mean);
+            const k = Math.abs(n);
+            const unit = k === 1 ? 'bod' : k >= 2 && k <= 4 ? 'body' : 'bodů';
+            words = n === 0
+              ? 'odhaduješ přesně tolik, kolik napíšeš'
+              : `odhaduješ o ${k} ${unit} ${n > 0 ? 'víc' : 'míň'}, než napíšeš`;
+          }
+          return { points, mean_gap: mean, gap_words: words };
+        }
 
         case 'get_history':
           return Array.from({ length: Math.min(state.sessionsCompleted, 5) }, (_, i) => ({
@@ -235,8 +245,7 @@ export async function installMockTauri(page: Page, corpus: MockCorpus) {
             created_at: Date.now() / 1000 - i * 86400,
             mode: 'intro_lesson',
             alpha: 0,
-            xp_earned: 25,
-            summary: { wpm: 30 + i * 2, accuracy_pct: 92 + i, xp_earned: 25 }
+            summary: { wpm: 30 + i * 2, accuracy_pct: 92 + i }
           }));
 
         case 'get_weak_ngrams':

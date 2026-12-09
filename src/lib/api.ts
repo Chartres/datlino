@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import type {
   AttemptRecord,
+  CalibrationReport,
   ChapterInfo,
   ClaudeSubscriptionStatus,
   DocumentInfo,
@@ -114,16 +115,8 @@ export const api = {
       difficulty,
       note
     }),
-  calibrationHistory: (limit = 30) =>
-    invoke<
-      {
-        session_id: number;
-        predicted: number;
-        actual: number | null;
-        difficulty: number | null;
-        created_at: number;
-      }[]
-    >('calibration_history', { limit }),
+  calibrationReport: (limit = 30) =>
+    invoke<CalibrationReport>('calibration_report', { limit }),
 
   // documents / file picker
   listDocuments: () => invoke<DocumentInfo[]>('list_documents'),

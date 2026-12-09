@@ -119,16 +119,10 @@ export type SessionSummary = {
   session_id: number;
   wpm: number;
   accuracy_pct: number;
-  xp_earned: number;
-  total_xp: number;
-  level: number;
-  current_streak: number;
-  longest_streak: number;
   words_typed: number;
   characters_typed: number;
   sentences_completed: number;
   sentences_attempted: number;
-  badges_awarded: string[];
   weak_preview: WeakNgram[];
   lesson_mastered?: string;
   lesson_progress?: {
@@ -141,14 +135,9 @@ export type SessionSummary = {
 };
 
 export type UserProfileView = {
-  total_xp: number;
-  level: number;
-  current_streak: number;
-  longest_streak: number;
   total_sessions: number;
   wpm_baseline: number | null;
   accuracy_baseline: number | null;
-  badges: string[];
 };
 
 export type SessionHistoryRow = {
@@ -156,7 +145,6 @@ export type SessionHistoryRow = {
   created_at: number;
   mode: string;
   alpha: number;
-  xp_earned: number;
   summary: SessionSummary | null;
 };
 
@@ -195,4 +183,18 @@ export type SearchHit = {
   text: string;
   char_offset: number;
   score: number;
+};
+
+export type CalibrationPoint = {
+  session_id: number;
+  predicted: number;
+  actual: number | null;
+  difficulty: number | null;
+  created_at: number;
+};
+
+export type CalibrationReport = {
+  points: CalibrationPoint[];
+  mean_gap: number | null;
+  gap_words: string | null;
 };

@@ -259,7 +259,6 @@ fn end_to_end_folder_to_document_drill_updates_profile() {
         .collect();
     let summary =
         progress::finalize_session(&mut conn, 1, plan.session_id, &attempts).unwrap();
-    assert!(summary.xp_earned > 0);
     assert!(summary.wpm > 20.0);
 
     let view = progress::user_profile_view(&conn, 1).unwrap();

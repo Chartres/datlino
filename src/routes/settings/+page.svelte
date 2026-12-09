@@ -200,18 +200,6 @@
     {#if profile.data}
       <div class="grid">
         <div class="stat">
-          <span class="label">Úroveň</span>
-          <span class="value">L{profile.data.level}</span>
-        </div>
-        <div class="stat">
-          <span class="label">XP</span>
-          <span class="value">{profile.data.total_xp}</span>
-        </div>
-        <div class="stat">
-          <span class="label">Série</span>
-          <span class="value">🔥 {profile.data.current_streak}</span>
-        </div>
-        <div class="stat">
           <span class="label">Sezení</span>
           <span class="value">{profile.data.total_sessions}</span>
         </div>

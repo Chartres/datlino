@@ -419,12 +419,14 @@ fn record_calibration_reflection(
 }
 
 #[tauri::command]
-fn calibration_history(
+fn calibration_report(
     limit: usize,
     state: State<'_, AppState>,
-) -> std::result::Result<Vec<progress::CalibrationPoint>, String> {
+) -> std::result::Result<progress::CalibrationReport, String> {
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
-    progress::calibration_history(&conn, limit.clamp(1, 200)).map_err(|e| e.to_string())
+    progress::calibration_history(&conn, limit.clamp(1, 200))
+        .map(progress::calibration_report)
+        .map_err(|e| e.to_string())
 }
 
 /// Ship the human-curated CHANGELOG.md to the frontend. Baked into the
@@ -563,7 +565,7 @@ pub fn run() {
             ingest_single_file,
             record_calibration_prediction,
             record_calibration_reflection,
-            calibration_history,
+            calibration_report,
             get_changelog,
             get_version,
         ])
