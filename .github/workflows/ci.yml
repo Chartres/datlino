@@ -14,6 +14,12 @@ jobs:
     runs-on: macos-15 # tauri deps; matches the release runner
     steps:
       - uses: actions/checkout@v4
+      - name: Release matrix still ships every platform
+        run: |
+          for n in macos-arm macos-intel linux windows; do
+            grep -qE "^ +- name: $n$" .github/workflows/release.yml || { echo "release.yml lost $n"; exit 1; }
+          done
+          grep -q '"icons/icon.ico"' src-tauri/tauri.conf.json || { echo "Windows build needs icons/icon.ico"; exit 1; }
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
